@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "antlin"
+version = "0.1.0"
+description = "Push your iPhone clipboard and screenshots to a Linux Wayland clipboard over your local network."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+antlin = "antlin.cli:main"
+
+[tool.setuptools]
+packages = ["antlin"]

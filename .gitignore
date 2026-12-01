@@ -1,0 +1,25 @@
+# Secrets & certificates — Antlin keeps these in ~/.config/antlin and
+# ~/.local/share/antlin, never in the repo. These rules are a safety net.
+token
+*.token
+config.toml
+*.key
+*.pem
+*.crt
+*.cer
+*.csr
+*.srl
+*.p12
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

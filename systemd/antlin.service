@@ -1,0 +1,19 @@
+[Unit]
+Description=Antlin: iPhone to Wayland clipboard receiver
+# Needs WAYLAND_DISPLAY, which exists only inside the graphical session.
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/antlin serve
+Restart=on-failure
+RestartSec=3
+# wl-copy forks and keeps serving the clipboard in the background. Only kill the
+# receiver on stop, so `antlin pause` doesn't wipe what you just copied.
+KillMode=process
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target
