@@ -40,8 +40,8 @@ over your local Wi-Fi. No cloud, no cables, no app to open, no files to move.
 
 | | |
 |---|---|
-| **Laptop** | Linux with a **Wayland** desktop that supports the data-control protocol (niri, KDE Plasma, Sway, Hyprland, …), systemd, Avahi (mDNS), Python **3.11+**. Developed on Fedora + niri. |
-| **iPhone** | Shortcuts app and **Back Tap** (iPhone 8 or later). |
+| **Laptop** | Linux with a **Wayland** desktop that supports the data-control protocol (niri, KDE Plasma, Sway, Hyprland, …), systemd, Avahi (mDNS), Python **3.11+**. Developed and tested on Fedora 44 + niri. |
+| **iPhone** | Shortcuts app and **Back Tap** (iPhone 8 or later). Tested on iPhone 12 Pro Max, iOS 27. |
 | **Network** | Both on the **same Wi-Fi**, and that Wi-Fi must let devices talk to each other. Home Wi-Fi and your iPhone's Personal Hotspot work. Campus, hotel and café Wi-Fi often don't (see [Troubleshooting](#troubleshooting)). |
 
 The installer adds what's missing on Fedora: `wl-clipboard`, `qrencode`, `libheif-tools`,
@@ -50,7 +50,7 @@ The installer adds what's missing on Fedora: `wl-clipboard`, `qrencode`, `libhei
 ## Install on the laptop
 
 ```bash
-git clone <this repo> antlin && cd antlin
+git clone https://github.com/Thai-Anh-Nguyen/Antlin.git && cd Antlin
 ./install.sh
 ```
 
@@ -123,9 +123,29 @@ In the **Shortcuts** app, tap **+** and add these actions in order:
      - **Headers:** add one. Key `Authorization`, value `Bearer ` + your token
        (the word *Bearer*, a space, then the token)
      - **Request Body:** `File`, then pick the *Screenshot* variable
-5. **Get Dictionary Value**, key `result`, from *Contents of URL*
-6. **If** *Dictionary Value* **is not** `ok`:
-   - **Show Notification**: `Antlin: laptop refused it` (optional: add the *Contents of URL* variable to see why)
+5. **Get Dictionary Value**: *Get **Value** for **result** in Contents of URL*
+6. **Text**: tap inside it and pick the *Dictionary Value* variable.
+   (Without this step, **If** only offers "has any value", because Shortcuts doesn't know the value is text.)
+7. **If** *Text* **is not** `ok`
+   - drag a **Show Notification** action *between* **If** and **Otherwise**, with the text
+     `Antlin: laptop refused it`
+   - "Otherwise" and "End If" are part of the If block. You can delete the empty Otherwise.
+
+The finished shortcut reads:
+
+```
+Take screenshot
+Save Screenshot to Recents
+Copy Screenshot to clipboard
+Get contents of https://YOUR-LAPTOP.local:47823/clip   (POST, Authorization header, File body)
+Get Value for result in Contents of URL
+Text: [Dictionary Value]
+If [Text] is not ok
+    Show notification "Antlin: laptop refused it"
+End If
+```
+
+Tap ▶ to test. You'll get a screenshot of the Shortcuts editor itself, which is expected.
 
 If the laptop can't be reached at all, Shortcuts stops at step 4 with its own error message,
 so you'll know either way.
@@ -134,9 +154,14 @@ Name it **Antlin Screenshot**. In its settings (ⓘ), turn off *Show When Run* i
 
 ### 4. Shortcut "Antlin Clipboard" (triple tap)
 
-Same as above, but replace actions 1–3 with a single **Get Clipboard**, and
-in **Get Contents of URL** set **Request Body → File → *Clipboard***.
-Text and images both work.
+Easiest: in the Shortcuts list, touch and hold *Antlin Screenshot* → **Duplicate**, rename the copy to
+**Antlin Clipboard**, then:
+
+1. delete the first three actions (Take screenshot, Save, Copy),
+2. add **Get Clipboard** at the very top,
+3. in **Get Contents of URL**, set **Request Body → File → *Clipboard***.
+
+Text and images both work. Copy some text, tap ▶, and the laptop shows "Text ready".
 
 ### 5. Assign them to Back Tap
 
@@ -236,12 +261,17 @@ Avahi announces your laptop's name with the addresses of *every* network interfa
 VPNs (Cloudflare WARP, WireGuard, Tailscale), Docker bridges and VM networks. The iPhone picks one of them at
 random, and those addresses aren't reachable from the Wi-Fi. `antlin status` warns about this
 (`mDNS addrs PROBLEM`). To fix it, let Avahi use only your real network interfaces
-(find their names with `ip -br link`; Wi-Fi usually starts with `wl`, Ethernet with `en`):
+(find their names with `ip -br link`; Wi-Fi usually starts with `wl`, Ethernet with `en`).
+Replace `WIFI,ETHERNET` below with yours, e.g. `wlp2s0,enp3s0`:
 
 ```bash
-sudo sed -i 's/^#\?allow-interfaces=.*/allow-interfaces=wlp0s20f3,enp7s0/' /etc/avahi/avahi-daemon.conf
+sudo sed -i 's/^#\?allow-interfaces=.*/allow-interfaces=WIFI,ETHERNET/' /etc/avahi/avahi-daemon.conf
 sudo systemctl restart avahi-daemon
+antlin status   # the "mDNS addrs PROBLEM" line should be gone
 ```
+
+Antlin listens on both IPv4 and IPv6, because iPhones often connect over IPv6 link-local
+addresses (`fe80::…`) when they find them via mDNS.
 
 **"There is a problem with the certificate" / SSL error on the iPhone**
 - Did you turn on full trust? *Settings → General → About → Certificate Trust Settings*.
@@ -250,7 +280,15 @@ sudo systemctl restart avahi-daemon
   Rename the other device, or restart Avahi once it has left.
 - Certificate expired? `antlin status` shows the date. Run `antlin renew-cert`.
 
-**401 / "laptop refused it"**: the token in the Shortcut is wrong. Check for the space after `Bearer`.
+**401 / "laptop refused it"**: run `journalctl --user -u antlin -n 20`. The log says why (it never prints the token):
+
+| Log says | Fix in *Get Contents of URL* → Headers |
+|---|---|
+| `no Authorization header` | The header row is missing or incomplete, or the key is misspelled (`Authorization`, with a **z**) |
+| `must start with 'Bearer '` | The value must be `Bearer`, one space, then the token |
+| `token mismatch (got N chars, expected 43)` | Wrong or partial token. Recopy it from `antlin token` |
+
+Also check that **Method** is `POST`. A `GET /clip … 404` in the log means it's still on GET.
 
 **429**: too many wrong tokens recently. Wait 5 minutes and fix the token.
 
